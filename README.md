@@ -4,11 +4,11 @@ Aplikasi video player native (Kotlin + Jetpack Compose + Media3 ExoPlayer) untuk
 
 ## Fitur
 
-- **Home (kosong saat pertama buka)** — tidak memuat apa pun sampai ada riwayat. Setelah user pernah search atau menonton, home terisi otomatis dengan feed rekomendasi gaya YouTube yang dihitung lokal:
-  - **Seeds** dari riwayat: kata kunci search (frekuensi + recency), judul & tag video yang ditonton, token judul.
+- **Home** — kosong saat pertama buka sampai ada riwayat atau favorit. Setelah itu home terisi otomatis dengan feed rekomendasi gaya YouTube yang dihitung lokal:
+  - **Seeds** dari riwayat + simpanan: kata kunci search (frekuensi + recency), judul & tag video yang ditonton, token judul, dan item favorit (judul + uploader).
   - **Kandidat** = hasil endpoint search untuk tiap seed, digabung dan dedupe per URL.
-  - **Ranking** = popularitas (views, rating, kualitas 4K/1080p/720p) + kecocokan seed + afinitas riwayat (uploader sama, overlap token judul, dibobot recency dan watch count); video yang sudah ditonton diturunkan skornya.
-  - Feed teratas (maks 40) disimpan ke cache disk → buka app berikutnya langsung tampil dari cache, lalu di-rebuild di belakang saat riwayat berubah.
+  - **Ranking** = popularitas (views, rating, kualitas 4K/1080p/720p) + kecocokan seed + afinitas riwayat/favorit (uploader sama, overlap token judul, dibobot recency dan watch count); item favorit dinaikkan, video yang sudah ditonton diturunkan skornya.
+  - Feed teratas (maks 40) disimpan ke cache disk → buka app berikutnya langsung tampil dari cache, lalu di-rebuild di belakang saat riwayat atau favorit berubah.
 - **Search** — endpoint search per halaman, grid 2 kolom, infinite scroll (`hasNext`), kata kunci otomatis dicatat ke riwayat.
 - **Detail + Player** — endpoint detail per URL video:
   - Player Media3 ExoPlayer (MP4 + HLS) 16:9 di atas, dengan controller.

@@ -7,11 +7,12 @@ import kotlin.math.ln
  * API (search-only), so the feed is built entirely from the on-device session:
  *
  *  1. Seeds — queries derived from search history (frequency + recency),
- *     watched video titles, title tokens and tags.
+ *     watched video titles, title tokens, tags and saved favorites.
  *  2. Candidates — the API search results for each seed, deduplicated by URL.
  *  3. Ranking — popularity (views, rating, quality) + seed match + affinity
- *     with what was watched (same uploader, overlapping title tokens, weighted
- *     by recency and watch count); already-watched items are pushed down.
+ *     with what was watched or saved (same uploader, overlapping title tokens,
+ *     weighted by recency and watch count); favorites are surfaced, already
+ *     watched items are pushed down.
  */
 object RecommendationEngine {
 
@@ -22,7 +23,11 @@ object RecommendationEngine {
 
     data class Seed(val query: String, val weight: Double)
 
-    fun seeds(history: HistorySnapshot, now: Long = System.currentTimeMillis()): List<Seed> {
+    fun seeds(
+        history: HistorySnapshot,
+        favorites: List<FavoriteEntry> = emptyList(),
+        now: Long = System.currentTimeMillis(),
+    ): List<Seed> {
         val out = mutableListOf<Seed>()
         val index = mutableMapOf<String, Int>()
 
@@ -55,6 +60,15 @@ object RecommendationEngine {
             w.tags.take(4).forEach { t -> add(t, weight * 0.6) }
         }
 
+        // Saved favorites drive the feed even when nothing was searched or watched yet.
+        favorites.take(20).forEachIndexed { index, f ->
+            val weight = 1.4 - index.coerceAtMost(10) * 0.04
+            val tokens = tokenize(f.title)
+            if (tokens.isNotEmpty()) add(tokens.joinToString(" "), weight)
+            tokens.forEach { t -> if (t.length >= 3) add(t, weight * 0.5) }
+            f.uploader?.takeIf { it.isNotBlank() }?.let { add(it, weight * 0.7) }
+        }
+
         return out.sortedByDescending { it.weight }.take(MAX_SEEDS)
     }
 
@@ -62,6 +76,7 @@ object RecommendationEngine {
         candidate: VideoItem,
         seeds: List<Seed>,
         history: HistorySnapshot,
+        favorites: List<FavoriteEntry> = emptyList(),
         now: Long = System.currentTimeMillis(),
     ): Double {
         val title = candidate.title.lowercase()
@@ -88,8 +103,9 @@ object RecommendationEngine {
             }
         }
 
-        // Affinity with watch history: same uploader, overlapping title tokens.
         val candTokens = tokenize(candidate.title).toSet()
+
+        // Affinity with watch history: same uploader, overlapping title tokens.
         history.watches.take(15).forEach { w ->
             val ageDays = (now - w.lastAt).coerceAtLeast(0L) / DAY_MS
             val recency = 1.0 / (1.0 + ageDays / 7.0)
@@ -105,6 +121,22 @@ object RecommendationEngine {
             if (w.url == candidate.url) score -= 1.5
         }
 
+        // Affinity with saved favorites: surface them, match uploader and title tokens.
+        favorites.take(30).forEach { f ->
+            if (f.url == candidate.url) score += 1.8
+            if (!candidate.uploader.isNullOrBlank() && !f.uploader.isNullOrBlank() &&
+                candidate.uploader.equals(f.uploader, ignoreCase = true)
+            ) {
+                score += 0.7
+            }
+            val favTokens = tokenize(f.title).toSet()
+            if (favTokens.isNotEmpty() && candTokens.isNotEmpty()) {
+                val overlap = favTokens.intersect(candTokens).size.toDouble() /
+                    favTokens.union(candTokens).size.toDouble()
+                score += overlap * 1.6
+            }
+        }
+
         return score
     }
 
@@ -112,6 +144,6 @@ object RecommendationEngine {
         .split(Regex("[^a-z0-9]+"))
         .filter { it.length >= 2 && it !in STOP_WORDS }
 
-    private const val MAX_SEEDS = 4
+    private const val MAX_SEEDS = 5
     private const val DAY_MS = 86_400_000.0
 }

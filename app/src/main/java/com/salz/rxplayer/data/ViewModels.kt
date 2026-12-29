@@ -129,8 +129,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val api = RxApi { settings.baseUrl }
     private val repo = RxRepository(api, CacheStore(app))
     private val history = (app as RxPlayerApp).history
+    private val favoritesStore = (app as RxPlayerApp).favorites
     private var job: Job? = null
-    private var builtFrom: HistorySnapshot? = null
+    private var builtFrom: Pair<HistorySnapshot, List<FavoriteEntry>>? = null
 
     var state by mutableStateOf(HomeUiState())
         private set
@@ -139,16 +140,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         load()
     }
 
-    /** Called when Home re-enters composition; rebuilds only if history changed. */
+    /** Called when Home re-enters composition; rebuilds only if history or favorites changed. */
     fun onResume() {
-        if (history.snapshot.value != builtFrom) load()
+        val key = history.snapshot.value to favoritesStore.items.value
+        if (key != builtFrom) load()
     }
 
     fun load(skipCache: Boolean = false) {
         job?.cancel()
         val snapshot = history.snapshot.value
-        builtFrom = snapshot
-        val seeds = RecommendationEngine.seeds(snapshot)
+        val favorites = favoritesStore.items.value
+        builtFrom = snapshot to favorites
+        val seeds = RecommendationEngine.seeds(snapshot, favorites)
         state = state.copy(
             loading = state.items.isEmpty(),
             error = null,
@@ -181,7 +184,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             }
             val now = System.currentTimeMillis()
             val ranked = pool.values
-                .sortedByDescending { RecommendationEngine.score(it, seeds, snapshot, now) }
+                .sortedByDescending { RecommendationEngine.score(it, seeds, snapshot, favorites, now) }
                 .take(MAX_FEED)
             if (ranked.isNotEmpty()) {
                 withContext(Dispatchers.IO) { repo.saveHome(ranked) }

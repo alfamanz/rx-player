@@ -66,7 +66,7 @@ fun HomeScreen(
     val favorites by app.favorites.items.collectAsState()
     val history by app.history.snapshot.collectAsState()
     val favoriteUrls = remember(favorites) { favorites.mapTo(HashSet()) { it.url } }
-    val hasHistory = history.searches.isNotEmpty() || history.watches.isNotEmpty()
+    val hasHistory = history.searches.isNotEmpty() || history.watches.isNotEmpty() || favorites.isNotEmpty()
     var showSettings by remember { mutableStateOf(false) }
     var previewTarget by remember { mutableStateOf<VideoItem?>(null) }
     val state = vm.state
@@ -137,9 +137,9 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = if (hasHistory) {
-                                "Riwayat masih sedikit — cari atau tonton beberapa video, home akan terisi otomatis."
+                                "Riwayat masih sedikit — cari, tonton, atau simpan beberapa video, home akan terisi otomatis."
                             } else {
-                                "Cari atau tonton video dulu. Home akan terisi otomatis dari yang sering kamu cari dan tonton."
+                                "Cari, tonton, atau simpan video dulu. Home akan terisi otomatis dari riwayat dan favorit kamu."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
